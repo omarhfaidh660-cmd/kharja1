@@ -1,0 +1,28 @@
+name: apk
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 20}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - run: |
+          npm install
+          mkdir www && cp index.html www/
+          echo '{"appId":"tn.kharja.app","appName":"خرجة","webDir":"www"}' > capacitor.config.json
+          npx cap add android
+          python3 - <<'P'
+          p='android/app/src/main/AndroidManifest.xml'
+          s=open(p).read()
+          s=s.replace('</activity>','<intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="kharja" android:host="auth"/></intent-filter></activity>',1)
+          s=s.replace('</manifest>','<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/></manifest>')
+          open(p,'w').write(s)
+          P
+          npx cap sync android
+          cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: kharja-apk, path: android/app/build/outputs/apk/debug/app-debug.apk}
+        
