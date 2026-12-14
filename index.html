@@ -43,8 +43,8 @@ function cardH(e){const n=e.event_members.length;return `<div class="card" oncli
 async function go(tab){S.tab=tab;if(chan){sb.removeChannel(chan);chan=null}
  if(!S.user){$('#app').innerHTML=`<div class="login"><h1 style="font-size:54px">خرجة</h1><p class="meta" style="margin:10px 0 30px">${t('tag')}</p><input id="em" type="email" placeholder="${t('email')}" autocomplete="email"><input id="pw" type="password" placeholder="${t('pass')}" autocomplete="current-password"><button class="btn" onclick="auth(0)">${t('signin')}</button><button class="btn alt" onclick="auth(1)">${t('signup')}</button><button class="btn alt" onclick="setLang(L=='ar'?'fr':'ar')">${t('lang')}</button></div>`;return}
  const sel='*,event_members(user_id),profiles(username)';
- if(tab=='x'){const{data}=await sb.from('events').select(sel).eq('region',S.region).gte('starts_at',new Date(Date.now()-36e5).toISOString()).order('starts_at');S.ev=data||[];
-  shell(`<div class="row"><select onchange="S.region=+this.value;localStorage.region=S.region;go('x')">${R.map((r,i)=>`<option value="${i}" ${i==S.region?'selected':''}>${rn(i)}</option>`).join('')}</select><button class="btn alt" style="margin:8px 0 0" onclick="locate()">📍 ${t('locate')}</button></div><h2></h2>${S.ev.map(cardH).join('')||`<p class="empty">${t('empty')}</p>`}`,1)}
+ if(tab=='x'){const{data,error:er}=await sb.from('events').select(sel).eq('region',S.region).gte('starts_at',new Date(Date.now()-36e5).toISOString()).order('starts_at');S.ev=data||[];
+  shell(`<div class="row"><select onchange="S.region=+this.value;localStorage.region=S.region;go('x')">${R.map((r,i)=>`<option value="${i}" ${i==S.region?'selected':''}>${rn(i)}</option>`).join('')}</select><button class="btn alt" style="margin:8px 0 0" onclick="locate()">📍 ${t('locate')}</button></div><h2></h2>${er?`<p class="empty">${esc(er.message)}</p>`:''}${S.ev.map(cardH).join('')||`<p class="empty">${t('empty')}</p>`}`,1)}
  if(tab=='m'){const{data}=await sb.from('event_members').select(`events(${sel})`).eq('user_id',S.user.id);S.ev=(data||[]).map(d=>d.events).filter(Boolean).sort((a,b)=>a.starts_at<b.starts_at?-1:1);
   shell(`<h2>${t('mine')}</h2>${S.ev.map(cardH).join('')||`<p class="empty">${t('none')}</p>`}`,1)}
  if(tab=='p')shell(`<div class="card"><p class="meta">${esc(S.user.email)}</p><input id="un" value="${esc(S.prof?.username)}" placeholder="${t('user')}"><button class="btn" onclick="saveP()">${t('save')}</button></div><button class="btn alt" onclick="setLang(L=='ar'?'fr':'ar')">${t('lang')}</button><button class="btn red" onclick="sb.auth.signOut()">${t('out')}</button>`)}
@@ -64,5 +64,9 @@ async function tog(id,leave){const q=sb.from('event_members');const{error}=leave
 async function auth(up){const email=$('#em').value.trim(),password=$('#pw').value;if(!email||password.length<6)return alert(t('bad'));const{data,error}=up?await sb.auth.signUp({email,password}):await sb.auth.signInWithPassword({email,password});if(error)return alert(t('err')+'\n'+error.message);if(up&&!data.session)alert(t('check'))}
 C.Plugins.App?.addListener('appUrlOpen',async({url})=>{const c=new URL(url).searchParams.get('code');if(c){C.Plugins.Browser?.close();await sb.auth.exchangeCodeForSession(c)}});
 let uid=null;dir();
-sb.auth.onAuthStateChange(async(_,s)=>{const u=s?.user||null;if((u?.id||null)===uid&&_!=='INITIAL_SESSION')return;uid=u?.id||null;S.user=u;S.prof=u?(await sb.from('profiles').select('*').eq('id',u.id).single()).data:null;go('x')});
+async function boot(u,ev){if((u?.id||null)===uid&&ev!=='INITIAL_SESSION')return;uid=u?.id||null;S.user=u;S.prof=null;if(u){const r=await sb.from('profiles').select('*').eq('id',u.id).maybeSingle();S.prof=r.data}go('x')}
+window.onerror=m=>{$('#app').insertAdjacentHTML('afterbegin',`<pre style="background:#fee;color:#900;padding:10px;white-space:pre-wrap">${esc(m)}</pre>`)};
+window.onunhandledrejection=e=>window.onerror(e.reason?.message||e.reason);
+go('x');
+sb.auth.onAuthStateChange((ev,s)=>{setTimeout(()=>boot(s?.user||null,ev),0)});
 </script></body></html>
