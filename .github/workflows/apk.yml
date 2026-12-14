@@ -1,21 +1,44 @@
+
 name: apk
+
 on: workflow_dispatch
+
 jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
-        with: {node-version: 20}
+        with:
+          node-version: 20
+
       - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: 17}
-      - run: |
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: |
           npm install
-          mkdir www && cp index.html www/
+          npm install --no-save @capacitor/assets
+
+      - name: Prepare app and logo
+        run: |
+          mkdir -p www assets
+          cp index.html www/
+          cp file_00000000f87482109200c6865345cdc4.png assets/logo.png
+
           echo '{"appId":"tn.kharja.app","appName":"خرجة","webDir":"www"}' > capacitor.config.json
-          npx cap add android
+
+      - name: Create Android project
+        run: npx cap add android
+
+      - name: Configure Android
+        run: |
           python3 - <<'P'
           p='android/app/src/main/AndroidManifest.xml'
           s=open(p).read()
@@ -23,10 +46,23 @@ jobs:
           s=s.replace('</manifest>','<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/></manifest>')
           open(p,'w').write(s)
           P
+
+      - name: Sync and generate app icons
+        run: |
           npx cap sync android
-          cd android && chmod +x gradlew && ./gradlew assembleDebug
+          npx capacitor-assets generate --android --iconBackgroundColor '#ffffff' --splashBackgroundColor '#ffffff'
+
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
       - uses: actions/upload-artifact@v4
-        with: {name: kharja-apk, path: android/app/build/outputs/apk/debug/app-debug.apk}
+        with:
+          name: kharja-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
