@@ -1,0 +1,68 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>خرجة</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{--bg:#F6F8FB;--ink:#10243E;--blue:#1F4FB8;--sand:#EFE6D2;--line:#DCE3EE;--red:#C9372C}
+*{box-sizing:border-box;margin:0}
+body{font-family:Cairo,system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-top:env(safe-area-inset-top)}
+header{padding:14px 18px 6px;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:30px;font-weight:800;color:var(--blue)}h2{font-size:20px;margin:6px 0 10px}
+main{padding:8px 16px calc(84px + env(safe-area-inset-bottom))}
+nav{position:fixed;bottom:0;inset-inline:0;display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;padding:14px 4px;border:0;background:none;font:600 15px Cairo;color:#6a7a90}
+nav button.on{color:var(--blue);box-shadow:inset 0 3px 0 var(--blue)}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.card h3{font-size:17px}.meta{color:#5d6f86;font-size:14px;margin-top:4px}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:13px;background:var(--blue);color:#fff;font:700 16px Cairo;margin-top:10px}
+.btn.alt{background:var(--sand);color:var(--ink)}.btn.red{background:var(--red)}
+input,select{width:100%;padding:12px;margin-top:8px;border:1px solid var(--line);border-radius:10px;font:16px Cairo;background:#fff;color:var(--ink)}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.fab{position:fixed;inset-inline-end:18px;bottom:calc(74px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;border:0;background:var(--blue);color:#fff;font-size:30px;box-shadow:0 4px 14px rgba(31,79,184,.4)}
+#msgs{height:42vh;overflow:auto;padding:6px 0}
+#msgs p{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:6px 0;max-width:82%;font-size:15px}
+#msgs p.me{background:var(--blue);color:#fff;margin-inline-start:auto}#msgs b{display:block;font-size:12px;opacity:.7}
+.empty{text-align:center;color:#5d6f86;padding:40px 10px}.login{text-align:center;padding:90px 24px}
+</style></head><body><div id="app"></div>
+<script>
+const SB_URL='https://emhezatzqcxpugkubtcm.supabase.co',SB_KEY='sb_publishable_7YzlmgLA2PL8ZLlS_I57FA_h0m-FlNC';
+const C=window.Capacitor||{isNativePlatform:()=>false,Plugins:{}},native=C.isNativePlatform();
+const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{flowType:'pkce',detectSessionInUrl:!native}});
+const R=[['تونس','Tunis',36.81,10.18],['أريانة','Ariana',36.86,10.19],['بن عروس','Ben Arous',36.75,10.22],['منوبة','La Manouba',36.81,10.09],['نابل','Nabeul',36.45,10.74],['زغوان','Zaghouan',36.40,10.14],['بنزرت','Bizerte',37.27,9.87],['باجة','Béja',36.73,9.18],['جندوبة','Jendouba',36.50,8.78],['الكاف','Le Kef',36.18,8.71],['سليانة','Siliana',36.08,9.37],['سوسة','Sousse',35.83,10.64],['المنستير','Monastir',35.78,10.83],['المهدية','Mahdia',35.50,11.06],['صفاقس','Sfax',34.74,10.76],['القيروان','Kairouan',35.68,10.10],['القصرين','Kasserine',35.17,8.83],['سيدي بوزيد','Sidi Bouzid',35.04,9.49],['قابس','Gabès',33.88,10.10],['مدنين','Médenine',33.35,10.50],['تطاوين','Tataouine',32.93,10.45],['قفصة','Gafsa',34.43,8.78],['توزر','Tozeur',33.92,8.13],['قبلي','Kébili',33.70,8.97]];
+const K=['coffee','beach','sport','trip','food','other'];
+const T={ar:{explore:'اكتشف',mine:'خرجاتي',profile:'حسابي',signin:'دخول',signup:'إنشاء حساب',email:'البريد الإلكتروني',pass:'كلمة السر (6 أحرف على الأقل)',bad:'اكتب بريدًا صحيحًا وكلمة سر من 6 أحرف على الأقل.',check:'تحقق من بريدك لتأكيد الحساب ثم ادخل.',tag:'اخرج، التقِ، استمتع',new:'خرجة جديدة',title:'عنوان الخرجة',place:'المكان',cap:'عدد الأماكن',create:'نشر الخرجة',join:'انضمام',leave:'انسحاب',full:'مكتملة',chat:'دردشة الخرجة',send:'إرسال',msg:'اكتب رسالة…',region:'المنطقة',locate:'حدّد موقعي',empty:'لا توجد خرجات هنا بعد. انشر أول خرجة!',none:'لم تنضم لأي خرجة بعد.',user:'اسم المستخدم',save:'حفظ',lang:'Français',out:'تسجيل الخروج',people:'مشارك',back:'رجوع',joinchat:'انضم للخرجة لتفتح الدردشة.',err:'حدث خطأ، حاول مرة أخرى.',coffee:'قهوة',beach:'شاطئ',sport:'رياضة',trip:'رحلة',food:'أكل',other:'أخرى'},
+fr:{explore:'Explorer',mine:'Mes sorties',profile:'Profil',signin:'Connexion',signup:'Créer un compte',email:'E-mail',pass:'Mot de passe (6 caractères min.)',bad:'Saisis un e-mail valide et un mot de passe de 6 caractères min.',check:'Vérifie ta boîte mail pour confirmer, puis connecte-toi.',tag:'Sors, rencontre, profite',new:'Nouvelle sortie',title:'Titre de la sortie',place:'Lieu',cap:'Nombre de places',create:'Publier la sortie',join:'Rejoindre',leave:'Quitter',full:'Complet',chat:'Discussion',send:'Envoyer',msg:'Écrire un message…',region:'Région',locate:'Ma position',empty:'Aucune sortie ici. Publie la première !',none:'Tu n’as rejoint aucune sortie.',user:'Nom d’utilisateur',save:'Enregistrer',lang:'العربية',out:'Se déconnecter',people:'participants',back:'Retour',joinchat:'Rejoins la sortie pour ouvrir la discussion.',err:'Une erreur est survenue, réessaie.',coffee:'Café',beach:'Plage',sport:'Sport',trip:'Balade',food:'Repas',other:'Autre'}};
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let L=localStorage.lang||'ar',S={tab:'x',region:+(localStorage.region||0),ev:[],user:null,prof:null},chan;
+const t=k=>T[L][k],rn=i=>R[i][L=='ar'?0:1];
+const when=d=>new Date(d).toLocaleString(L=='ar'?'ar-TN':'fr-TN',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+function dir(){document.documentElement.lang=L;document.documentElement.dir=L=='ar'?'rtl':'ltr'}
+function shell(h,fab){$('#app').innerHTML=`<header><h1>خرجة</h1></header><main>${h}</main>${fab?'<button class="fab" onclick="form()">+</button>':''}<nav>${[['x','explore'],['m','mine'],['p','profile']].map(([k,n])=>`<button class="${S.tab==k?'on':''}" onclick="go('${k}')">${t(n)}</button>`).join('')}</nav>`}
+function cardH(e){const n=e.event_members.length;return `<div class="card" onclick="open_('${e.id}')"><h3>${esc(e.title)}</h3><div class="meta">${t(e.kind)} · ${esc(e.place)} · ${rn(e.region)}</div><div class="meta">${when(e.starts_at)} · ${n}/${e.capacity} ${t('people')}</div></div>`}
+async function go(tab){S.tab=tab;if(chan){sb.removeChannel(chan);chan=null}
+ if(!S.user){$('#app').innerHTML=`<div class="login"><h1 style="font-size:54px">خرجة</h1><p class="meta" style="margin:10px 0 30px">${t('tag')}</p><input id="em" type="email" placeholder="${t('email')}" autocomplete="email"><input id="pw" type="password" placeholder="${t('pass')}" autocomplete="current-password"><button class="btn" onclick="auth(0)">${t('signin')}</button><button class="btn alt" onclick="auth(1)">${t('signup')}</button><button class="btn alt" onclick="setLang(L=='ar'?'fr':'ar')">${t('lang')}</button></div>`;return}
+ const sel='*,event_members(user_id),profiles(username)';
+ if(tab=='x'){const{data}=await sb.from('events').select(sel).eq('region',S.region).gte('starts_at',new Date(Date.now()-36e5).toISOString()).order('starts_at');S.ev=data||[];
+  shell(`<div class="row"><select onchange="S.region=+this.value;localStorage.region=S.region;go('x')">${R.map((r,i)=>`<option value="${i}" ${i==S.region?'selected':''}>${rn(i)}</option>`).join('')}</select><button class="btn alt" style="margin:8px 0 0" onclick="locate()">📍 ${t('locate')}</button></div><h2></h2>${S.ev.map(cardH).join('')||`<p class="empty">${t('empty')}</p>`}`,1)}
+ if(tab=='m'){const{data}=await sb.from('event_members').select(`events(${sel})`).eq('user_id',S.user.id);S.ev=(data||[]).map(d=>d.events).filter(Boolean).sort((a,b)=>a.starts_at<b.starts_at?-1:1);
+  shell(`<h2>${t('mine')}</h2>${S.ev.map(cardH).join('')||`<p class="empty">${t('none')}</p>`}`,1)}
+ if(tab=='p')shell(`<div class="card"><p class="meta">${esc(S.user.email)}</p><input id="un" value="${esc(S.prof?.username)}" placeholder="${t('user')}"><button class="btn" onclick="saveP()">${t('save')}</button></div><button class="btn alt" onclick="setLang(L=='ar'?'fr':'ar')">${t('lang')}</button><button class="btn red" onclick="sb.auth.signOut()">${t('out')}</button>`)}
+function setLang(l){L=l;localStorage.lang=l;dir();go(S.user?S.tab:'l')}
+function locate(){navigator.geolocation.getCurrentPosition(p=>{let b=0,d=1e9;R.forEach((r,i)=>{const x=(r[2]-p.coords.latitude)**2+(r[3]-p.coords.longitude)**2;if(x<d){d=x;b=i}});S.region=b;localStorage.region=b;go('x')},()=>alert(t('err')),{enableHighAccuracy:false,timeout:10000})}
+async function saveP(){const u=$('#un').value.trim().slice(0,30);if(!u)return;const{error}=await sb.from('profiles').update({username:u}).eq('id',S.user.id);if(error)return alert(t('err'));S.prof.username=u;go('p')}
+function form(){shell(`<h2>${t('new')}</h2><input id="f1" placeholder="${t('title')}"><select id="f2">${K.map(k=>`<option value="${k}">${t(k)}</option>`).join('')}</select><input id="f3" placeholder="${t('place')}"><input id="f4" type="datetime-local"><input id="f5" type="number" min="2" max="500" value="10" placeholder="${t('cap')}"><p class="meta" style="margin-top:8px">${t('region')}: ${rn(S.region)}</p><button class="btn" onclick="create()">${t('create')}</button><button class="btn alt" onclick="go('x')">${t('back')}</button>`)}
+async function create(){const v=i=>$('#f'+i).value.trim();if(!v(1)||!v(3)||!v(4))return alert(t('err'));
+ const{error}=await sb.from('events').insert({host_id:S.user.id,title:v(1).slice(0,80),kind:v(2),place:v(3).slice(0,80),starts_at:new Date(v(4)).toISOString(),capacity:Math.max(2,+v(5)||10),region:S.region});if(error)return alert(t('err'));go('x')}
+async function open_(id){const e=S.ev.find(x=>x.id==id);if(!e)return;const j=e.event_members.some(m=>m.user_id==S.user.id),full=e.event_members.length>=e.capacity;
+ shell(`<div class="card"><h2>${esc(e.title)}</h2><div class="meta">${t(e.kind)} · ${esc(e.place)} · ${rn(e.region)}</div><div class="meta">${when(e.starts_at)} · ${e.event_members.length}/${e.capacity} ${t('people')} · ${esc(e.profiles?.username)}</div>${j?(e.host_id==S.user.id?'':`<button class="btn red" onclick="tog('${id}',1)">${t('leave')}</button>`):`<button class="btn" ${full?'disabled':''} onclick="tog('${id}',0)">${full?t('full'):t('join')}</button>`}</div>
+ <h2>${t('chat')}</h2>${j?`<div id="msgs"></div><div class="row"><input id="mi" placeholder="${t('msg')}" style="flex:4"><button class="btn" style="flex:1;margin:8px 0 0" onclick="send('${id}')">${t('send')}</button></div>`:`<p class="empty">${t('joinchat')}</p>`}<button class="btn alt" onclick="go('${S.tab}')">${t('back')}</button>`);
+ if(j){await refresh(id);chan=sb.channel('c'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'event_id=eq.'+id},()=>refresh(id)).subscribe()}}
+async function refresh(id){const{data}=await sb.from('messages').select('*,profiles(username)').eq('event_id',id).order('created_at').limit(200),m=$('#msgs');if(!m)return;m.innerHTML=(data||[]).map(x=>`<p class="${x.user_id==S.user.id?'me':''}"><b>${esc(x.profiles?.username)}</b>${esc(x.body)}</p>`).join('');m.scrollTop=m.scrollHeight}
+async function send(id){const i=$('#mi'),b=i.value.trim();if(!b)return;i.value='';const{error}=await sb.from('messages').insert({event_id:id,user_id:S.user.id,body:b});if(error)alert(t('err'));else refresh(id)}
+async function tog(id,leave){const q=sb.from('event_members');const{error}=leave?await q.delete().match({event_id:id,user_id:S.user.id}):await q.insert({event_id:id,user_id:S.user.id});if(error)return alert(t('err'));const{data}=await sb.from('events').select('*,event_members(user_id),profiles(username)').eq('id',id).single();S.ev=S.ev.map(e=>e.id==id?data:e);open_(id)}
+async function auth(up){const email=$('#em').value.trim(),password=$('#pw').value;if(!email||password.length<6)return alert(t('bad'));const{data,error}=up?await sb.auth.signUp({email,password}):await sb.auth.signInWithPassword({email,password});if(error)return alert(t('err')+'\n'+error.message);if(up&&!data.session)alert(t('check'))}
+C.Plugins.App?.addListener('appUrlOpen',async({url})=>{const c=new URL(url).searchParams.get('code');if(c){C.Plugins.Browser?.close();await sb.auth.exchangeCodeForSession(c)}});
+let uid=null;dir();
+sb.auth.onAuthStateChange(async(_,s)=>{const u=s?.user||null;if((u?.id||null)===uid&&_!=='INITIAL_SESSION')return;uid=u?.id||null;S.user=u;S.prof=u?(await sb.from('profiles').select('*').eq('id',u.id).single()).data:null;go('x')});
+</script></body></html>
