@@ -42,7 +42,7 @@ jobs:
           p='android/app/src/main/AndroidManifest.xml'
           s=open(p).read()
           s=s.replace('</activity>','<intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="kharja"/></intent-filter></activity>',1)
-          s=s.replace('</manifest>','<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/></manifest>')
+          s=s.replace('</manifest>','<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/></manifest>')
           open(p,'w').write(s)
           P
 
