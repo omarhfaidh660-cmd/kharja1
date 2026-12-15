@@ -36,6 +36,13 @@ jobs:
       - name: Create Android project
         run: npx cap add android
 
+      - name: Firebase config
+        env:
+          GS: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          mkdir -p android/app
+          if [ -n "$GS" ]; then echo "$GS" > android/app/google-services.json; fi
+
       - name: Configure Android
         run: |
           python3 - <<'P'
