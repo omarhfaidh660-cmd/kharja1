@@ -1,0 +1,33 @@
+name: monitor
+# يفحص حجم قاعدة البيانات والتخزين يومياً، وإذا تجاوز النسبة المحددة يفتح Issue (يصلك إشعار GitHub).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * *'
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      GH_TOKEN: ${{ github.token }}
+      DB_LIMIT_MB: 500        # حد الباقة المجانية (عدّله إذا تغيّرت الباقة)
+      STORAGE_LIMIT_MB: 1024  # حد التخزين المجاني (عدّله إذا تغيّر)
+      WARN_PCT: 80
+    steps:
+      - name: Check usage
+        run: |
+          set -euo pipefail
+          DB=$(psql "$DB_URL" -At -c "select round(pg_database_size(current_database())/1048576.0)")
+          ST=$(psql "$DB_URL" -At -c "select round(coalesce(sum((metadata->>'size')::bigint),0)/1048576.0) from storage.objects")
+          DBP=$((DB*100/DB_LIMIT_MB)); STP=$((ST*100/STORAGE_LIMIT_MB))
+          MSG="قاعدة البيانات: ${DB}MB من ${DB_LIMIT_MB}MB (${DBP}%) — التخزين: ${ST}MB من ${STORAGE_LIMIT_MB}MB (${STP}%)"
+          echo "$MSG" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$DBP" -ge "$WARN_PCT" ] || [ "$STP" -ge "$WARN_PCT" ]; then
+            OPEN=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "تنبيه استهلاك in:title" --json number -q '.[0].number')
+            if [ -z "$OPEN" ]; then
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "تنبيه استهلاك: اقتربت من حدود الباقة المجانية" \
+                --body "$MSG. راجع الملفات اليتيمة من لوحة الإدارة (admin_orphans) أو فكّر في الترقية."
+            fi
+          fi

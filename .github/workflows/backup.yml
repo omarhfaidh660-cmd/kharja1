@@ -1,0 +1,41 @@
+name: backup
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * 0'
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install PostgreSQL client 17
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
+      - name: Dump public + auth + storage index
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          D=$(date +%F)
+          pg_dump "$DB_URL" --no-owner --no-privileges --schema=public -Fc -f "kharja-public-$D.dump"
+          pg_dump "$DB_URL" --no-owner --no-privileges --schema=auth --data-only -Fc \
+            -T auth.refresh_tokens -T auth.audit_log_entries -T auth.sessions -T auth.flow_state \
+            -f "kharja-auth-$D.dump"
+          # فهرس بأسماء الملفات وأحجامها (الملفات نفسها غير مشمولة)
+          psql "$DB_URL" -At -c "select bucket_id||'|'||name||'|'||coalesce(metadata->>'size','0') from storage.objects order by 1" > "kharja-storage-index-$D.txt"
+          test "$(stat -c%s "kharja-public-$D.dump")" -gt 10000
+          if [ -n "${BACKUP_PASSPHRASE:-}" ]; then
+            for f in kharja-*.dump kharja-storage-index-*.txt; do
+              gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" -c "$f"
+              rm "$f"
+            done
+          fi
+          ls -lh kharja-*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kharja-backup
+          path: kharja-*
+          retention-days: 30

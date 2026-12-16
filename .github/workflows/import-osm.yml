@@ -1,0 +1,28 @@
+name: import-osm
+on:
+  workflow_dispatch:
+    inputs:
+      status:
+        description: 'حالة الأماكن المستوردة (published = تظهر بوسم غير مؤكد، pending = تنتظر مراجعتك)'
+        type: choice
+        options: [published, pending]
+        default: published
+      categories:
+        description: 'تصنيفات محددة مفصولة بفاصلة مثل beach,cafe (فارغ = الكل)'
+        required: false
+        default: ''
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download from OpenStreetMap (Overpass)
+        env:
+          CATS: ${{ inputs.categories }}
+        run: python3 scripts/import_osm.py "$CATS"
+      - name: Load into Supabase
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PSTATUS: ${{ inputs.status }}
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -v pstatus="$PSTATUS" -f scripts/import_osm.sql
