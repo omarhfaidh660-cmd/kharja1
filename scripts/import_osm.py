@@ -237,14 +237,17 @@ def main():
     print(f"\nTotal: {len(rows)} places -> osm.csv", flush=True)
 
     if failed:
+        # Keep the workflow successful when at least some categories were
+        # downloaded and osm.csv was written. This allows the next GitHub
+        # Actions step to load the available rows into Supabase.
         print(
-            f"WARNING: Some categories failed: {', '.join(failed)}",
+            f"WARNING: Some categories were skipped: {', '.join(failed)}. "
+            f"Continuing with {len(rows)} downloaded places.",
             file=sys.stderr,
             flush=True,
         )
-        raise SystemExit(1)
 
 
 if __name__ == "__main__":
     main()
-        
+    
