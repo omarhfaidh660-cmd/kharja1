@@ -1,4 +1,3 @@
-
 #!/usr/bin/env python3
 """Import Tunisia places from OpenStreetMap using Overpass API."""
 
@@ -16,7 +15,7 @@ ENDPOINTS = [
     "https://overpass.private.coffee/api/interpreter",
 ]
 
-UA = "KharjaTounsi-import/1.1"
+UA = "KharjaTounsi-import/1.2 (GitHub Actions)"
 
 SELECTORS = {
     "beach": ['["natural"="beach"]'],
@@ -26,14 +25,11 @@ SELECTORS = {
     "tourism": ['["tourism"~"^(attraction|viewpoint)$"]'],
     "nature": [
         '["leisure"="nature_reserve"]',
-        '["natural"~"^(waterfall|hot_spring|cave_entrance)$"]'
+        '["natural"~"^(waterfall|hot_spring|cave_entrance)$"]',
     ],
     "mountain": ['["natural"="peak"]', '["natural"="wood"]'],
     "park": ['["leisure"="park"]'],
-    "fun": [
-        '["tourism"="theme_park"]',
-        '["leisure"="water_park"]'
-    ],
+    "fun": ['["tourism"="theme_park"]', '["leisure"="water_park"]'],
     "historic": [
         '["historic"~"^(archaeological_site|ruins|castle|fort|monument|city_gate)$"]'
     ],
@@ -44,9 +40,7 @@ SELECTORS = {
 
 
 def build_query(sels):
-    body = "".join(
-        f'nwr{s}["name"](area.a);' for s in sels
-    )
+    body = "".join(f'nwr{s}["name"](area.a);' for s in sels)
     return (
         '[out:json][timeout:180];'
         'area["ISO3166-1"="TN"][admin_level=2]->.a;'
@@ -54,84 +48,98 @@ def build_query(sels):
     )
 
 
+def request_endpoint(url, data):
+    req = urllib.request.Request(
+        url,
+        data=data,
+        headers={
+            "User-Agent": UA,
+            "Accept": "application/json",
+            "Content-Type": "application/x-www-form-urlencoded",
+        },
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=180) as response:
+            status = response.status
+            raw = response.read()
+    except urllib.error.HTTPError as e:
+        # HTTPError is also a URLError, so catch it first to retain status/body.
+        body = e.read(500).decode("utf-8", errors="replace")
+        raise RuntimeError(
+            f"HTTP {e.code} {e.reason}; response: {body[:300]!r}"
+        ) from e
+
+    if not raw or not raw.strip():
+        raise RuntimeError(f"HTTP {status}: server returned an empty response")
+
+    try:
+        result = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as e:
+        preview = raw[:300].decode("utf-8", errors="replace")
+        raise RuntimeError(
+            f"HTTP {status}: response was not valid JSON; "
+            f"content preview: {preview!r}"
+        ) from e
+
+    if not isinstance(result, dict) or "elements" not in result:
+        preview = repr(result)[:300]
+        raise RuntimeError(
+            f"HTTP {status}: unexpected JSON structure: {preview}"
+        )
+
+    return result
+
+
 def fetch(query):
-    data = urllib.parse.urlencode(
-        {"data": query}
-    ).encode()
+    data = urllib.parse.urlencode({"data": query}).encode("utf-8")
+    errors = []
 
-    last = None
-
-    for attempt in range(4):
+    # Two rounds through all endpoints. Do not hide the actual HTTP response.
+    for attempt in range(2):
         for url in ENDPOINTS:
             try:
-                req = urllib.request.Request(
-                    url,
-                    data=data,
-                    headers={
-                        "User-Agent": UA,
-                        "Accept": "application/json",
-                    },
-                )
-
-                with urllib.request.urlopen(req, timeout=240) as r:
-                    raw = r.read().decode("utf-8")
-                    result = json.loads(raw)
-
-                    if not isinstance(result, dict):
-                        raise ValueError("Invalid API response")
-
-                    if "elements" not in result:
-                        raise ValueError("Missing elements in API response")
-
-                    return result
-
+                print(f"  Trying {url}", flush=True)
+                return request_endpoint(url, data)
             except (
                 urllib.error.URLError,
-                urllib.error.HTTPError,
                 TimeoutError,
-                json.JSONDecodeError,
-                UnicodeDecodeError,
-                ValueError,
+                RuntimeError,
+                OSError,
             ) as e:
-                last = e
-                print(
-                    f"  Failed {url}: {e}",
-                    file=sys.stderr
-                )
+                message = f"{url}: {type(e).__name__}: {e}"
+                errors.append(message)
+                print(f"  Endpoint failed: {message}", file=sys.stderr, flush=True)
 
-        wait = 15 * (attempt + 1)
-        print(f"  Waiting {wait}s before retry...")
-        time.sleep(wait)
+        if attempt == 0:
+            print("  Waiting 20 seconds before the final round...", flush=True)
+            time.sleep(20)
 
-    raise RuntimeError(f"Overpass failed: {last}")
-
-
-def clean(v, n):
-    return " ".join(str(v).split())[:n] if v else ""
+    details = "\n    ".join(errors)
+    raise RuntimeError(f"All Overpass endpoints failed:\n    {details}")
 
 
-def rows_from(elements, cat):
-    out = []
+def clean(value, limit):
+    return " ".join(str(value).split())[:limit] if value else ""
 
-    for el in elements:
-        t = el.get("tags") or {}
 
+def rows_from(elements, category):
+    rows = []
+
+    for element in elements:
+        tags = element.get("tags") or {}
         name = clean(
-            t.get("name:ar")
-            or t.get("name")
-            or t.get("name:fr")
-            or t.get("name:en"),
+            tags.get("name:ar")
+            or tags.get("name")
+            or tags.get("name:fr")
+            or tags.get("name:en"),
             120,
         )
 
-        lat = el.get(
-            "lat",
-            (el.get("center") or {}).get("lat")
-        )
-        lng = el.get(
-            "lon",
-            (el.get("center") or {}).get("lon")
-        )
+        center = element.get("center") or {}
+        lat = element.get("lat", center.get("lat"))
+        lng = element.get("lon", center.get("lon"))
 
         if len(name) < 2 or lat is None or lng is None:
             continue
@@ -139,107 +147,100 @@ def rows_from(elements, cat):
         if not (30 <= lat <= 38 and 7 <= lng <= 12):
             continue
 
-        site = clean(
-            t.get("website") or t.get("contact:website"),
-            300,
+        website = clean(
+            tags.get("website") or tags.get("contact:website"), 300
         )
+        if website and not website.startswith(("http://", "https://")):
+            website = ""
 
-        if site and not site.startswith(("http://", "https://")):
-            site = ""
-
-        out.append({
-            "osm_id": f"{el['type']}/{el['id']}",
-            "cat": cat,
+        rows.append({
+            "osm_id": f"{element['type']}/{element['id']}",
+            "cat": category,
             "name": name,
             "city": clean(
-                t.get("addr:city")
-                or t.get("addr:town")
-                or t.get("addr:village"),
+                tags.get("addr:city")
+                or tags.get("addr:town")
+                or tags.get("addr:village"),
                 80,
             ),
             "lat": round(lat, 6),
             "lng": round(lng, 6),
             "phone": clean(
-                t.get("phone") or t.get("contact:phone"),
-                30,
+                tags.get("phone") or tags.get("contact:phone"), 30
             ),
-            "website": site,
-            "hours": clean(t.get("opening_hours"), 300),
+            "website": website,
+            "hours": clean(tags.get("opening_hours"), 300),
         })
 
-    return out
+    return rows
 
 
 def main():
-    arg = sys.argv[1].strip() if len(sys.argv) > 1 else ""
-
-    cats = (
-        [c.strip() for c in arg.split(",") if c.strip()]
+    argument = sys.argv[1].strip() if len(sys.argv) > 1 else ""
+    categories = (
+        [item.strip() for item in argument.split(",") if item.strip()]
         or list(SELECTORS)
     )
 
-    bad = [c for c in cats if c not in SELECTORS]
-
-    if bad:
+    unknown = [category for category in categories if category not in SELECTORS]
+    if unknown:
         raise SystemExit(
-            f"unknown categories: {bad}. "
-            f"allowed: {list(SELECTORS)}"
+            f"Unknown categories: {unknown}. Allowed: {list(SELECTORS)}"
         )
 
     seen = set()
     rows = []
     failed = []
 
-    for i, cat in enumerate(cats):
-        print(f"\n[{i + 1}/{len(cats)}] {cat}")
+    for index, category in enumerate(categories, start=1):
+        print(f"\n[{index}/{len(categories)}] {category}", flush=True)
 
         try:
-            data = fetch(build_query(SELECTORS[cat]))
-            got = rows_from(data.get("elements", []), cat)
+            result = fetch(build_query(SELECTORS[category]))
+            downloaded = rows_from(result.get("elements", []), category)
 
-            new = [
-                r for r in got
-                if r["osm_id"] not in seen
+            new_rows = [
+                row for row in downloaded if row["osm_id"] not in seen
             ]
+            seen.update(row["osm_id"] for row in new_rows)
+            rows.extend(new_rows)
 
-            seen.update(r["osm_id"] for r in new)
-            rows.extend(new)
+            print(f"  {len(new_rows)} places", flush=True)
 
-            print(f"  {len(new)} places")
+        except Exception as error:
+            failed.append(category)
+            print(
+                f"  CATEGORY FAILED: {category}: {error}",
+                file=sys.stderr,
+                flush=True,
+            )
 
-        except Exception as e:
-            failed.append(cat)
-            print(f"  CATEGORY FAILED: {cat}: {e}", file=sys.stderr)
-
-        if i < len(cats) - 1:
-            time.sleep(5)
+        if index < len(categories):
+            time.sleep(3)
 
     if not rows:
         raise SystemExit(
-            "No places downloaded. CSV was not created."
+            "No places downloaded. osm.csv was not created; "
+            f"failed categories: {failed}"
         )
 
-    cols = [
+    columns = [
         "osm_id", "cat", "name", "city",
-        "lat", "lng", "phone", "website", "hours"
+        "lat", "lng", "phone", "website", "hours",
     ]
 
-    with open(
-        "osm.csv",
-        "w",
-        newline="",
-        encoding="utf-8"
-    ) as f:
-        w = csv.DictWriter(f, fieldnames=cols)
-        w.writeheader()
-        w.writerows(rows)
+    with open("osm.csv", "w", newline="", encoding="utf-8") as output:
+        writer = csv.DictWriter(output, fieldnames=columns)
+        writer.writeheader()
+        writer.writerows(rows)
 
-    print(f"\nTotal: {len(rows)} -> osm.csv")
+    print(f"\nTotal: {len(rows)} places -> osm.csv", flush=True)
 
     if failed:
         print(
-            f"WARNING: Failed categories: {', '.join(failed)}",
+            f"WARNING: Some categories failed: {', '.join(failed)}",
             file=sys.stderr,
+            flush=True,
         )
         raise SystemExit(1)
 
