@@ -1,56 +1,92 @@
 name: apk
+
 on: workflow_dispatch
+
 jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    env:
-      KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-      KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
-        with: {node-version: 20}
+        with:
+          node-version: 20
+
       - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: 17}
-      - name: Prepare web + Android project
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
         run: |
           npm install
-          rm -rf www && mkdir www && cp index.html www/
+          npm install --no-save @capacitor/assets
+
+      - name: Prepare app and logo
+        run: |
+          mkdir -p www assets
+          cp index.html www/
+          mkdir -p www/vendor
+          cp node_modules/leaflet/dist/leaflet.js node_modules/leaflet/dist/leaflet.css www/vendor/
+          cp -r node_modules/leaflet/dist/images www/vendor/images
+          cp node_modules/@supabase/supabase-js/dist/umd/supabase.js www/vendor/supabase.js
+          cp node_modules/qrcode/build/qrcode.min.js www/vendor/qrcode.min.js
+          sed -i 's#https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/#vendor/#g; s#https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/#vendor/#; s#https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/#vendor/#' www/index.html
+          cp file_00000000f87482109200c6865345cdc4.png assets/logo.png
+
           echo '{"appId":"tn.kharja.app","appName":"خرجة","webDir":"www"}' > capacitor.config.json
-          npx cap add android
+
+      - name: Create Android project
+        run: npx cap add android
+
+      - name: Firebase config
+        env:
+          GS: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          mkdir -p android/app
+          if [ -n "$GS" ]; then echo "$GS" > android/app/google-services.json; fi
+
+      - name: Configure Android
+        run: |
           python3 - <<'P'
           p='android/app/src/main/AndroidManifest.xml'
           s=open(p).read()
           s=s.replace('</activity>','<intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="kharja"/></intent-filter></activity>',1)
-          s=s.replace('</manifest>','<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/></manifest>')
+          s=s.replace('</manifest>','<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/></manifest>')
           open(p,'w').write(s)
           P
-          # رقم إصدار يزيد مع كل بناء حتى يقبل أندرويد التحديث فوق النسخة القديمة
-          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/" android/app/build.gradle
-          npx cap sync android
-      - name: Build APK (signed if keystore secrets exist)
-        working-directory: android
+
+      - name: Sync and generate app icons
         run: |
+          npx cap sync android
+          npx capacitor-assets generate --android --iconBackgroundColor '#ffffff' --splashBackgroundColor '#ffffff'
+
+      - name: Build APK
+        run: |
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/init.gradle <<'G'
+          allprojects {
+            buildscript { repositories { maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' } } }
+            repositories { maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' } }
+          }
+          G
+          cd android
           chmod +x gradlew
-          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
-            ./gradlew assembleRelease --no-daemon
-            BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/kharja.jks"
-            "$BT/zipalign" -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
-            "$BT/apksigner" sign --ks "$RUNNER_TEMP/kharja.jks" --ks-key-alias kharja \
-              --ks-pass env:KS_PASS --key-pass env:KS_PASS \
-              --out "$GITHUB_WORKSPACE/kharja.apk" "$RUNNER_TEMP/aligned.apk"
-            "$BT/apksigner" verify "$GITHUB_WORKSPACE/kharja.apk"
-          else
-            ./gradlew assembleDebug --no-daemon
-            cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/kharja.apk"
-            echo "::warning::لا يوجد مفتاح توقيع ثابت: كل بناء يحمل توقيعاً مختلفاً ولن يُثبَّت فوق النسخة السابقة. شغّل keystore.yml مرة واحدة."
-          fi
+          for i in 1 2 3; do
+            ./gradlew assembleDebug --no-daemon && break
+            echo "retry $i"; sleep 45
+          done
+          test -f app/build/outputs/apk/debug/app-debug.apk
+
       - uses: actions/upload-artifact@v4
-        with: {name: kharja-apk, path: kharja.apk}
+        with:
+          name: kharja-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
-          files: kharja.apk
+          files: android/app/build/outputs/apk/debug/app-debug.apk
